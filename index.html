@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="pl"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceLink — Protokół Wdrożeniowy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --primary-50: #f0f6ff; --primary-100: #e0edff; --primary-200: #c2dbff;
+  --primary-300: #94c0ff; --primary-400: #7db2ff; --primary-500: #64a4ff;
+  --primary-600: #4b87e0; --primary-700: #3a6bbf; --primary-800: #31579a;
+  --primary-900: #2c4a7d; --primary-950: #000000;
+  --accent-50: #eef8ff; --accent-100: #d9eeff; --accent-200: #bce2ff; --accent-500: #1a9af0;
+  --surface-50: #f8fafc; --surface-100: #f1f5f9; --surface-200: #e2e8f0;
+  --surface-300: #cbd5e1; --surface-400: #94a3b8; --surface-500: #64748b; --surface-600: #475569;
+  --emerald-50: #ecfdf5; --emerald-100: #d1fae5; --emerald-500: #10b981; --emerald-600: #059669;
+  --violet-50: #f5f3ff; --violet-500: #8b5cf6;
+  --amber-50: #fffbeb; --amber-500: #f59e0b;
+  --red-50: #fef2f2; --red-100: #fee2e2; --red-500: #ef4444;
+}
+
+html { font-size: 15px; }
+body {
+  font-family: 'Space Grotesk', sans-serif; background: #e2e8f0; color: var(--primary-950);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; color-adjust: exact;
+}
+::selection { background-color: var(--primary-100); color: var(--primary-900); }
+
+/* Wymuszenie drukowania kolorów tła (checkboxy, odznaki, karty) 1:1 jak na ekranie */
+* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+
+.page {
+  width: 210mm; max-width: 210mm; min-height: 297mm; margin: 20px auto; background: white;
+  position: relative; page-break-after: always;
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+body { padding-bottom: 88px; }
+/* Strona może urosnąć ponad 297mm gdy pola tekstowe są mocno wypełnione —
+   dzięki temu treść płynnie przechodzi na kolejną fizyczną stronę zamiast
+   generować puste strony. Wymuszanie "avoid" na całym bloku strony jest
+   celowo pominięte — zamiast tego mniejsze elementy (karty, checklisty,
+   nagłówki) mają break-inside/break-after: avoid poniżej. */
+@media print {
+  body { background: white; margin: 0; padding: 0; }
+  .page { margin: 0; min-height: 297mm; page-break-after: always; box-shadow: none; }
+  .pdf-bar { display: none !important; }
+}
+@page { size: A4; margin: 0; }
+
+.page-content {
+  position: relative; z-index: 1; padding: 44px 52px; min-height: 297mm;
+  display: flex; flex-direction: column;
+}
+.page-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 16px; border-bottom: 1px solid var(--surface-200); margin-bottom: 20px;
+}
+.page-header-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.6rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--primary-500); background: var(--primary-50);
+  border: 1px solid var(--primary-200); padding: 5px 14px; border-radius: 100px;
+}
+.page-footer {
+  margin-top: auto; padding-top: 20px; border-top: 1px solid var(--surface-100);
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 0.6rem; color: var(--surface-400);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; color: var(--primary-950);
+  break-after: avoid; page-break-after: avoid;
+}
+h1 { letter-spacing: -0.035em; }
+p { line-height: 1.7; }
+.highlight { color: var(--primary-500); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.6rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.15em;
+  color: var(--primary-500); background: var(--primary-50); border: 1px solid var(--primary-200);
+  padding: 6px 16px; border-radius: 100px; margin-bottom: 14px;
+  break-after: avoid; page-break-after: avoid;
+}
+.badge-emerald { color: var(--emerald-600); background: var(--emerald-50); border-color: var(--emerald-100); }
+.badge-violet { color: var(--violet-500); background: var(--violet-50); border-color: rgba(139,92,246,0.2); }
+.badge-amber { color: var(--amber-500); background: var(--amber-50); border-color: rgba(245,158,11,0.2); }
+.badge-accent { color: var(--accent-500); background: var(--accent-50); border-color: var(--accent-200); }
+
+.icon-box {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; background: white; border: none; overflow: hidden;
+}
+.icon-box svg { width: 24px; height: 24px; }
+.icon-box.sm { width: 32px; height: 32px; border-radius: 8px; }
+.icon-box.sm svg { width: 18px; height: 18px; }
+
+.card { background: var(--surface-50); border: none; border-radius: 16px; padding: 20px; break-inside: avoid; page-break-inside: avoid; }
+.card h3 { font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--primary-950); }
+.card p { font-size: 0.78rem; color: var(--surface-500); line-height: 1.6; }
+
+.mini-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.55rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+  padding: 3px 10px; border-radius: 100px;
+  background: var(--primary-50); color: var(--primary-500); border: 1px solid var(--primary-200);
+}
+
+.divider { display: flex; align-items: center; gap: 12px; width: 100%; margin: 18px 0; break-after: avoid; page-break-after: avoid; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--surface-200); }
+.divider span { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--surface-400); white-space: nowrap; }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; align-items: start; }
+
+.cover-content {
+  position: relative; z-index: 1; min-height: 297mm;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 48px 52px; text-align: center;
+}
+
+.text-center { text-align: center; }
+.mt-8 { margin-top: 8px; } .mt-12 { margin-top: 12px; } .mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; } .mt-24 { margin-top: 24px; }
+.mb-8 { margin-bottom: 8px; } .mb-12 { margin-bottom: 12px; } .mb-16 { margin-bottom: 16px; }
+
+/* ——— EDITABLE FIELD STYLES ——— */
+.field-group { margin-bottom: 14px; }
+.field-label {
+  font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--surface-400); margin-bottom: 5px; display: block;
+}
+.field-value {
+  width: 100%; min-height: 28px; padding: 6px 4px;
+  border: none; border-bottom: 1.5px dashed var(--surface-200);
+  font-size: 0.82rem; color: var(--primary-950); line-height: 1.5;
+  font-family: 'Space Grotesk', sans-serif;
+  outline: none;
+}
+.field-value.multi {
+  min-height: 80px; padding: 8px 12px;
+  border: 1.5px dashed var(--surface-200); border-radius: 10px;
+  background: var(--surface-50); overflow-wrap: break-word; word-break: break-word;
+}
+
+.cover-field {
+  min-width: 280px; border-bottom: 2px dashed var(--surface-300); padding: 4px 8px;
+  font-size: 1.2rem; font-weight: 700; color: var(--primary-950); letter-spacing: -0.02em;
+  outline: none; text-align: center; font-family: 'Space Grotesk', sans-serif;
+  transition: border-color 0.2s, background 0.2s;
+}
+.section-card {
+  background: var(--surface-50); border-radius: 16px; padding: 20px 24px; margin-bottom: 14px;
+  break-inside: avoid; page-break-inside: avoid;
+}
+.section-card-header {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--surface-200);
+  break-after: avoid; page-break-after: avoid;
+}
+.section-card-header h3 { font-size: 0.92rem; margin-bottom: 0; }
+
+.field-row { display: flex; gap: 14px; width: 100%; break-inside: avoid; page-break-inside: avoid; }
+.field-row .field-group { flex: 1; }
+.field-group { break-inside: avoid; page-break-inside: avoid; }
+.field-label { break-after: avoid; page-break-after: avoid; }
+
+/* ——— INTERACTIVE CHECKLIST ——— */
+.checklist { list-style: none; padding: 0; margin: 0; break-inside: avoid; page-break-inside: avoid; }
+.checklist li {
+  display: flex; align-items: center; gap: 10px; padding: 6px 0;
+  border-bottom: 1px solid var(--surface-100); font-size: 0.78rem; color: var(--surface-600);
+  
+  break-inside: avoid; page-break-inside: avoid;
+}
+.checklist li:last-child { border-bottom: none; }
+.check-box {
+  width: 18px; height: 18px; border-radius: 5px;
+  border: 1.5px solid var(--surface-300); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+.checklist li.checked .check-box {
+  background: var(--primary-700); border: 1.5px solid var(--primary-950);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.15);
+}
+.checklist li.checked .check-box::after {
+  content: '';
+  width: 6px; height: 10px;
+  border: solid white; border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg); margin-top: -2px;
+}
+.checklist li.checked { color: var(--primary-950); font-weight: 600; }
+
+.checklist-inline-field {
+  flex: 1; border: none; border-bottom: 1.5px dashed var(--surface-200);
+  font-size: 0.78rem; color: var(--primary-950); font-family: 'Space Grotesk', sans-serif;
+  outline: none; padding: 2px 4px; background: transparent; min-width: 60px;
+}
+
+.note-box {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px;
+  background: var(--primary-50); border: 1px solid var(--primary-200);
+  border-radius: 12px; margin-top: 14px;
+  break-inside: avoid; page-break-inside: avoid;
+}
+.note-box p { font-size: 0.72rem; color: var(--surface-600); line-height: 1.6; }
+
+.subsection-title {
+  font-size: 0.72rem; font-weight: 700; color: var(--primary-500);
+  text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; margin-top: 4px;
+  break-after: avoid; page-break-after: avoid;
+}
+
+
+.checklist-inline-field.static { color: var(--surface-300); font-style: italic; border-bottom-style: dashed; }
+.field-value {
+  outline: none; cursor: text; transition: border-color 0.2s, background 0.2s;
+  overflow-wrap: break-word; word-break: break-word;
+}
+.field-value:hover { border-color: var(--primary-300); }
+.field-value:focus { border-color: var(--primary-500); background: var(--primary-50); border-style: solid; }
+.field-value.multi:hover { border-color: var(--primary-300); }
+.field-value.multi:focus { border-color: var(--primary-500); background: var(--primary-50); border-style: solid; }
+.field-value:empty::before {
+  content: attr(data-placeholder);
+  color: var(--surface-300); font-style: italic; pointer-events: none;
+}
+.cover-field { cursor: text; outline: none; transition: border-color 0.2s, background 0.2s; }
+.cover-field:hover { border-color: var(--primary-300); }
+.cover-field:focus { border-color: var(--primary-500); background: var(--primary-50); }
+.cover-field:empty::before {
+  content: attr(data-placeholder);
+  color: var(--surface-300); font-style: italic; font-weight: 400; font-size: 0.9rem;
+}
+.cover-field-sm { cursor: text; outline: none; transition: border-color 0.2s; }
+.cover-field-sm:hover { border-color: var(--primary-300); }
+.cover-field-sm:focus { border-color: var(--primary-500); background: var(--primary-50); }
+.cover-field-sm:empty::before {
+  content: attr(data-placeholder);
+  color: var(--surface-300); font-style: italic; font-size: 0.72rem;
+}
+.checklist li { cursor: pointer; user-select: none; transition: color 0.15s; }
+.checklist li:hover { color: var(--primary-950); }
+
+.pdf-bar {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999;
+  background: rgba(255,255,255,0.95); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--surface-200);
+  padding: 14px 32px; display: flex; align-items: center; justify-content: center; gap: 16px;
+}
+.workspace-status {
+  position: absolute; left: 24px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.72rem; color: var(--surface-400);
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-300); }
+.status-dot.synced { background: var(--emerald-500); }
+.status-dot.pending { background: var(--amber-500); }
+.status-dot.error { background: var(--red-500); }
+.status-meta { font-size: 0.65rem; color: var(--surface-400); }
+.pdf-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 12px 36px; border-radius: 12px; border: none;
+  background: var(--primary-500); color: white;
+  font-family: 'Space Grotesk', sans-serif; font-size: 0.88rem; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+  box-shadow: 0 2px 12px rgba(100,164,255,0.35);
+}
+.pdf-btn:hover { background: var(--primary-600); transform: translateY(-1px); }
+.pdf-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.pdf-btn svg { width: 20px; height: 20px; }
+.checklist-inline-field {
+  flex: 1; border: none; border-bottom: 1.5px dashed var(--surface-200);
+  font-size: 0.78rem; color: var(--primary-950); font-family: 'Space Grotesk', sans-serif;
+  outline: none; padding: 2px 4px; background: transparent; min-width: 60px;
+}
+.checklist-inline-field:focus { border-color: var(--primary-500); border-style: solid; }
+
+/* Toast — styl shadcn */
+.vl-toast-host {
+  position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%);
+  z-index: 10000; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.vl-toast {
+  display: flex; align-items: flex-start; gap: 12px;
+  min-width: 280px; max-width: 420px; padding: 16px;
+  background: hsl(0 0% 100%); color: hsl(222 47% 11%);
+  border: 1px solid hsl(214 32% 91%); border-radius: 8px;
+  box-shadow: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.06);
+  opacity: 0; transform: translateY(12px) scale(0.98);
+  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: auto;
+}
+.vl-toast-visible { opacity: 1; transform: translateY(0) scale(1); }
+.vl-toast-icon {
+  flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px;
+  color: hsl(142 76% 36%);
+}
+.vl-toast-error .vl-toast-icon { color: hsl(0 84% 60%); }
+.vl-toast-icon svg { width: 20px; height: 20px; }
+.vl-toast-body { flex: 1; min-width: 0; }
+.vl-toast-title {
+  font-size: 0.875rem; font-weight: 600; line-height: 1.25;
+  color: hsl(222 47% 11%); margin: 0 0 2px;
+}
+.vl-toast-desc {
+  font-size: 0.8125rem; line-height: 1.4; margin: 0;
+  color: hsl(215 16% 47%);
+}
+
+@media print {
+  .pdf-bar { display: none !important; }
+  body { padding-bottom: 0; }
+  .page { box-shadow: none; margin: 0; }
+}
+</style>
+</head>
+<body>
+
+
+<div class="pdf-bar" id="workspaceBar">
+  <div class="workspace-status" id="workspaceStatus">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Gotowy</span>
+    <span class="status-meta" id="statusMeta"></span>
+  </div>
+  <button class="pdf-btn" id="saveBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+    Zapisz
+  </button>
+</div>
+
+
+
+<!-- ═══════════════ STRONA 1 — OKŁADKA ═══════════════ -->
+<div class="page">
+  <div class="cover-content" style="justify-content: center; align-items: center; text-align: center; padding: 0 52px; height: 297mm;">
+    <div style="flex: 1;"></div>
+
+    <div style="margin: 0 auto 28px;">
+      <img src="icons/logo.png" alt="VoiceLink" style="max-height: 72px; width: auto; height: auto; object-fit: contain;">
+    </div>
+
+    <h1 style="font-size: 2.1rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.035em; max-width: 560px; margin-bottom: 16px;">
+      Protokół <span class="highlight">wdrożeniowy</span><br>asystenta AI
+    </h1>
+
+    <p style="font-size: 1rem; color: var(--surface-500); line-height: 1.6; max-width: 440px; margin-bottom: 12px;">
+      Przygotowane dla
+    </p>
+
+    <div contenteditable="true" class="cover-field" data-field-id="f1" data-placeholder="Nazwa placówki" style="margin-bottom: 40px;">Indywidualna Specjalistyczna Praktyka Lekarska Lek. Hubert Białasiewicz</div>
+
+    <p style="font-size: 0.85rem; color: var(--surface-500); line-height: 1.75; max-width: 500px; margin-bottom: 48px;">
+      Niniejszy dokument zbiera wszystkie informacje niezbędne do&nbsp;konfiguracji i&nbsp;wdrożenia asystenta głosowego AI w&nbsp;placówce medycznej. Każde pole powinno zostać uzupełnione przez osobę odpowiedzialną po stronie klienta.
+    </p>
+
+    <div style="display: flex; gap: 28px; justify-content: center; margin-bottom: 56px;">
+      <div style="text-align: center;">
+        <div style="font-size: 0.58rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--surface-400); margin-bottom: 6px;">Data wypełnienia</div>
+        <div contenteditable="true" class="cover-field-sm" data-field-id="f2" data-placeholder="dd.mm.rrrr" style="min-width: 140px;">31.07.2024</div>
+      </div>
+      <div style="text-align: center;">
+        <div style="font-size: 0.58rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--surface-400); margin-bottom: 6px;">Wypełnił/a</div>
+        <div contenteditable="true" class="cover-field-sm" data-field-id="f3" data-placeholder="Imię i nazwisko" style="min-width: 180px;">Karol Kulis</div>
+      </div>
+    </div>
+
+    <div style="flex: 1;"></div>
+
+    <div style="padding-bottom: 40px; font-size: 0.62rem; color: var(--surface-400);">
+      VoiceLink · kontakt@voicelink.pl · voicelink.pl
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════ STRONA 2 — INFORMACJE O PLACÓWCE ═══════════════ -->
+<div class="page">
+  <div class="page-content">
+    <div class="page-header">
+      <img src="icons/logo.png" alt="VoiceLink" style="height:32px; width:auto;">
+      <div class="page-header-tag">VoiceLink · Protokół wdrożeniowy</div>
+    </div>
+
+    <div class="badge">Sekcja 1</div>
+    <h2 style="font-size: 1.7rem; margin-bottom: 6px;">Informacje o <span class="highlight">placówce</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 18px;">Dane podstawowe niezbędne do konfiguracji asystenta i&nbsp;materiałów informacyjnych.</p>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--primary-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#64a4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></div>
+        <h3>Dane placówki</h3>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Pełna nazwa placówki</span>
+        <div contenteditable="true" class="field-value" data-field-id="f4">Indywidualna Specjalistyczna Praktyka Lekarska Lek. Hubert Białasiewicz</div>
+      </div>
+      <div class="field-group">
+        <span class="field-label">Adres główny</span>
+        <div contenteditable="true" class="field-value" data-field-id="f5">ul. Pomorska 13 g, 80-333 Gdańsk</div>
+      </div>
+      <div class="field-group">
+        <span class="field-label">Dodatkowe lokalizacje / oddziały (jeśli dotyczy)</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f6"></div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <span class="field-label">Główny numer telefonu</span>
+          <div contenteditable="true" class="field-value" data-field-id="f7">+48 504 24 88 22</div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Dodatkowe numery telefonów</span>
+          <div contenteditable="true" class="field-value" data-field-id="f8">+48 ...</div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <span class="field-label">Adres strony internetowej</span>
+          <div contenteditable="true" class="field-value" data-field-id="f9">brak</div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Adres e-mail kontaktowy</span>
+          <div contenteditable="true" class="field-value" data-field-id="f10">bialasiewicz@wizytydomowe.com.pl</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--emerald-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></div>
+        <h3>Godziny otwarcia</h3>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <span class="field-label">Poniedziałek – Piątek</span>
+          <div contenteditable="true" class="field-value" data-field-id="f11">nieczynne</div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Sobota</span>
+          <div contenteditable="true" class="field-value" data-field-id="f12">nieczynne</div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Niedziela / Święta</span>
+          <div contenteditable="true" class="field-value" data-field-id="f13">nieczynne</div>
+        </div>
+      </div>
+
+      <div class="field-group" style="margin-top: 4px;">
+        <span class="field-label">Uwagi dotyczące godzin pracy (np. różne godziny dla oddziałów)</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f14">Praktyka otwarta jest tylko w czwartki w godzinach: (DO WYPEŁNIENIA)</div>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <img src="icons/logo.png" alt="" style="height:18px; width:auto; opacity:0.5;">
+      <span>VoiceLink — Protokół wdrożeniowy</span>
+      <span>Strona 2</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════ STRONA 3 — OFERTA MEDYCZNA ═══════════════ -->
+<div class="page">
+  <div class="page-content">
+    <div class="page-header">
+      <img src="icons/logo.png" alt="VoiceLink" style="height:32px; width:auto;">
+      <div class="page-header-tag">VoiceLink · Protokół wdrożeniowy</div>
+    </div>
+
+    <div class="badge badge-emerald">Sekcja 2</div>
+    <h2 style="font-size: 1.7rem; margin-bottom: 6px;">Oferta <span class="highlight">medyczna</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 18px;">Zakres usług i&nbsp;specjalizacji, które asystent powinien znać i&nbsp;o&nbsp;których będzie informował pacjentów.</p>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--violet-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg></div>
+        <h3>Specjalizacje i lekarze</h3>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Lista specjalizacji dostępnych w placówce</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f15" style="min-height: 120px;">{DO WYPEŁNIENIA}</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Lista lekarzy (imię, nazwisko, specjalizacja, dostępność)</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f16" style="min-height: 160px;">Hubert Białasiewicz - {DO WYPEŁNIENIA}</div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--amber-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></div>
+        <h3>Usługi, badania i cennik</h3>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Lista usług i badań oferowanych przez placówkę</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f17" style="min-height: 120px;">{DO WYPEŁNIENIA}</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Cennik wizyt i usług (lub link do cennika)</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f18" style="min-height: 110px;">{DO WYPEŁNIENIA}</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Informacje o wizytach prywatnych i/lub NFZ</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f19" style="min-height: 90px;">{DO WYPEŁNIENIA}</div>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <div class="icon-box sm" style="background: white; flex-shrink: 0;"><svg viewBox="0 0 24 24" fill="none" stroke="#64a4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></div>
+      <p>Jeśli placówka dysponuje gotowym cennikiem, listą lekarzy lub opisem usług w&nbsp;formie dokumentu — prosimy o&nbsp;dołączenie go jako załącznik. Nie trzeba przepisywać treści ręcznie.</p>
+    </div>
+
+    <div class="page-footer">
+      <img src="icons/logo.png" alt="" style="height:18px; width:auto; opacity:0.5;">
+      <span>VoiceLink — Protokół wdrożeniowy</span>
+      <span>Strona 3</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════ STRONA 4 — CEL I ZAKRES AGENTA ═══════════════ -->
+<div class="page">
+  <div class="page-content">
+    <div class="page-header">
+      <img src="icons/logo.png" alt="VoiceLink" style="height:32px; width:auto;">
+      <div class="page-header-tag">VoiceLink · Protokół wdrożeniowy</div>
+    </div>
+
+    <div class="badge badge-violet">Sekcja 3</div>
+    <h2 style="font-size: 1.7rem; margin-bottom: 6px;">Cel i zakres <span class="highlight">asystenta AI</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 18px;">Definicja roli asystenta — jakie zadania realizuje samodzielnie, a&nbsp;jakie przekazuje do&nbsp;człowieka.</p>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--primary-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#64a4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg></div>
+        <h3>Główny cel agenta</h3>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Główny cel wdrożenia asystenta (np. umawianie wizyt, obsługa pacjentów, FAQ, kwalifikacja zgłoszeń)</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f20" style="min-height: 90px;">Asystent głosowy VoiceLink wdrożony w Indywidualnej Praktyce Lekarskeij będzie zajmował sie odpowiadaniem na pytania na podstawie skonfigurowanej Bazy wiedzy (informacje dot. placówki, usług, lekarzy, badań), zarządzaniem wizytami (umawianie, odwoływanie, zmiana terminu).</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Sprawy, które agent ma obsługiwać samodzielnie, bez udziału personelu</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f21" style="min-height: 100px;">Wyszukiwanie dostepnych terminów u lekarzy, umawianie, odwoływanie, przekładanie wizyt, odpowiadanie na pytania na podstawie Bazy wiedzy,</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Sprawy, które zawsze muszą być przekazywane do człowieka</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f22" style="min-height: 100px;">pilne przypadki medyczne, reklamacje, zażalenia</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Zakres odpowiedzi agenta na pytania medyczne</span>
+        <ul class="checklist">
+          <li class="checked" data-check-id="c1"><div class="check-box"></div><span>Agent odpowiada wyłącznie na pytania organizacyjne (godziny, adresy, umawianie)</span></li>
+          <li class="checked" data-check-id="c2"><div class="check-box"></div><span>Agent może udzielać podstawowych informacji medycznych (np. przygotowanie do badania)</span></li>
+          <li class="checked" data-check-id="c3"><div class="check-box"></div><span>Agent może odpowiadać na szerszy zakres pytań medycznych w oparciu o bazę wiedzy</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="divider"><span>Proces obsługi pacjenta</span></div>
+
+    <div class="badge badge-amber">Sekcja 4</div>
+    <h2 style="font-size: 1.5rem; margin-bottom: 6px;">Flow <span class="highlight">rozmowy</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 14px;">Opis procesu obsługi pacjenta krok po kroku — od umawiania wizyty po sytuacje awaryjne.</p>
+
+    <div class="section-card" style="margin-bottom: 0;">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--emerald-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></div>
+        <h3>Umawianie wizyt</h3>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Opis procesu umawiania wizyty (krok po kroku)</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f23" style="min-height: 110px;">1. Asystent po wykryciu intencji umówienia się na wizyte przez pacjenta w pierwszej kolejności pobiera dane osobowe pacjenta (Imię, Nazwisko, PESEL, numer telefonu).<br>2. Nastepnie pozyskuje informację na temat typu wizyty oraz ewentualnego preferowanego terminu.<br>3. Trzecim krokiem jest wyszukanie dostępnych terminów w Kalendarzu Google.<br>4. Po uzgodnieniu dogodnego terminu Asystent potwierdza pobrane dane oraz termin i typ wizyty.<br>5. Po potwierdzeniu tworzy wydarzenie w Kalendarzu Google i wysyła potwierdzenia SMS do pacjenta.</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Dane wymagane od pacjenta przy umawianiu wizyty</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f24">imię, nazwisko, PESEL, numer telefonu</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Różnice w procesie dla nowych i obecnych pacjentów</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f25">Brak</div>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <img src="icons/logo.png" alt="" style="height:18px; width:auto; opacity:0.5;">
+      <span>VoiceLink — Protokół wdrożeniowy</span>
+      <span>Strona 4</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════ STRONA 5 — FLOW ROZMOWY (cd.) ═══════════════ -->
+<div class="page">
+  <div class="page-content">
+    <div class="page-header">
+      <img src="icons/logo.png" alt="VoiceLink" style="height:32px; width:auto;">
+      <div class="page-header-tag">VoiceLink · Protokół wdrożeniowy</div>
+    </div>
+
+    <div class="badge badge-amber">Sekcja 4 — ciąg dalszy</div>
+    <h2 style="font-size: 1.5rem; margin-bottom: 14px;">Flow rozmowy — <span class="highlight">warianty i sytuacje szczególne</span></h2>
+
+        <div class="section-card">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--red-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></div>
+        <h3>Przypadki pilne / nagłe</h3>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Kryteria rozpoznawania przypadków pilnych</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f26">- Informacja od pacjenta, że pilnie potrzebuje kontaktu z lekarzem/jest w stanie zagrażającym życiu.<br>- Asystent rozpoznaje słowa klucze: duszę się, słabo mi, krwawię, pomocy,</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Komunikat, który agent powinien przekazać w sytuacji pilnej</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f27">Wykryłem sytuację wymagającą kontaktu z lekarzem, przekierowuję.</div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Przekierowanie w nagłych przypadkach</span>
+        <ul class="checklist">
+          <li data-check-id="c4"><div class="check-box"></div><span>Kierować na SOR</span></li>
+          <li data-check-id="c5"><div class="check-box"></div><span>Kierować pod numer alarmowy 112</span></li>
+          <li class="checked" data-check-id="c6"><div class="check-box"></div><span>Kierować na infolinię placówki</span></li>
+          <li data-check-id="c7"><div class="check-box"></div><span>Inne:</span> <input type="text" class="checklist-inline-field" placeholder="wpisz..." value=""></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="two-col" style="margin-bottom: 14px;">
+      <div class="section-card" style="margin-bottom: 0;">
+        <div class="section-card-header">
+          <div class="icon-box sm" style="background: var(--violet-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></div>
+          <h3>Poza godzinami pracy</h3>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Zachowanie agenta po godzinach pracy</span>
+          <div contenteditable="true" class="field-value multi" data-field-id="f28" style="min-height: 48px;"></div>
+        </div>
+
+        <div class="field-group" style="margin-bottom: 0;">
+          <span class="field-label">Zachowanie w weekendy i święta</span>
+          <div contenteditable="true" class="field-value multi" data-field-id="f29" style="min-height: 48px;"></div>
+        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom: 0;">
+        <div class="section-card-header">
+          <div class="icon-box sm" style="background: var(--accent-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#1a9af0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></div>
+          <h3>Potwierdzenia wizyt</h3>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Wysyłanie potwierdzeń wizyt</span>
+          <ul class="checklist">
+            <li data-check-id="c8"><div class="check-box"></div><span>Tak, przez SMS</span></li>
+            <li data-check-id="c9"><div class="check-box"></div><span>Tak, przez e-mail</span></li>
+            <li class=""><div class="check-box"></div><span>Tak, SMS + e-mail</span></li>
+            <li class="checked" data-check-id="c10"><div class="check-box"></div><span>Nie dotyczy</span></li>
+          </ul>
+        </div>
+
+        <div class="field-group" style="margin-bottom: 0;">
+          <span class="field-label">Obsługa odwoływania / zmiany terminu</span>
+          <ul class="checklist">
+            <li class="checked" data-check-id="c11"><div class="check-box"></div><span>Agent umożliwia odwołanie wizyty</span></li>
+            <li class="checked" data-check-id="c12"><div class="check-box"></div><span>Agent umożliwia zmianę terminu</span></li>
+            <li data-check-id="c13"><div class="check-box"></div><span>Przekazanie do recepcji</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <img src="icons/logo.png" alt="" style="height:18px; width:auto; opacity:0.5;">
+      <span>VoiceLink — Protokół wdrożeniowy</span>
+      <span>Strona 5</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════ STRONA 6 — DANE PACJENTÓW + ESKALACJA ═══════════════ -->
+<div class="page">
+  <div class="page-content">
+    <div class="page-header">
+      <img src="icons/logo.png" alt="VoiceLink" style="height:32px; width:auto;">
+      <div class="page-header-tag">VoiceLink · Protokół wdrożeniowy</div>
+    </div>
+
+    <div class="badge badge-accent">Sekcja 5</div>
+    <h2 style="font-size: 1.7rem; margin-bottom: 6px;">Dane <span class="highlight">pacjentów</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 14px;">Zakres danych zbieranych przez agenta oraz zasady ich przechowywania.</p>
+
+    <div class="section-card" style="margin-bottom: 14px;">
+      <div class="subsection-title">Dane zbierane od pacjenta</div>
+      <ul class="checklist">
+        <li class="checked" data-check-id="c14"><div class="check-box"></div><span>Imię i nazwisko</span></li>
+        <li class="checked" data-check-id="c15"><div class="check-box"></div><span>Numer telefonu</span></li>
+        <li data-check-id="c16"><div class="check-box"></div><span>Adres e-mail</span></li>
+        <li class="checked" data-check-id="c17"><div class="check-box"></div><span>PESEL</span></li>
+        <li data-check-id="c18"><div class="check-box"></div><span>Powód wizyty</span></li>
+        <li class="checked" data-check-id="c19"><div class="check-box"></div><span>Preferowany termin</span></li>
+        <li class="checked" data-check-id="c20"><div class="check-box"></div><span>Preferowany lekarz</span></li>
+      </ul>
+      <div class="field-group" style="margin-top: 10px; margin-bottom: 0;">
+        <span class="field-label">Inne wymagane dane</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f30" style="min-height: 40px;"></div>
+      </div>
+    </div>
+
+    <div class="divider"><span>Eskalacja do personelu</span></div>
+
+    <div class="badge badge-emerald">Sekcja 6</div>
+    <h2 style="font-size: 1.5rem; margin-bottom: 6px;">Eskalacja do <span class="highlight">recepcji / personelu</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 14px;">Zasady przekazywania rozmów i&nbsp;kontaktu z&nbsp;personelem w&nbsp;sytuacjach wymagających interwencji człowieka.</p>
+
+    <div class="section-card" style="margin-bottom: 0;">
+      <div class="field-group">
+        <span class="field-label">Sytuacje, w których agent przekazuje rozmowę do człowieka</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f31" style="min-height: 90px;">- Pilne Przypadki opisane w Sekcji 4 -&gt; Pilne Przypadki, zażalenia, reklamacje<br>- Wyraźna prośba pacjenta o rozmowę z człowiekiem</div>
+      </div>
+
+      <div class="field-row" style="margin-bottom: 0;">
+        <div class="field-group" style="margin-bottom: 0;">
+          <span class="field-label">Numer telefonu do przekazania rozmowy</span>
+          <div contenteditable="true" class="field-value" data-field-id="f32">+48 504 24 88 22</div>
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <span class="field-label">Dodatkowe numery (jeśli różne dla różnych spraw)</span>
+          <div contenteditable="true" class="field-value" data-field-id="f33">+48 ...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <img src="icons/logo.png" alt="" style="height:18px; width:auto; opacity:0.5;">
+      <span>VoiceLink — Protokół wdrożeniowy</span>
+      <span>Strona 6</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════ STRONA 7 — BAZA WIEDZY + KOMUNIKACJA ═══════════════ -->
+<div class="page">
+  <div class="page-content">
+    <div class="page-header">
+      <img src="icons/logo.png" alt="VoiceLink" style="height:32px; width:auto;">
+      <div class="page-header-tag">VoiceLink · Protokół wdrożeniowy</div>
+    </div>
+
+    <div class="badge badge-violet">Sekcja 7</div>
+    <h2 style="font-size: 1.5rem; margin-bottom: 6px;">Baza <span class="highlight">wiedzy</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 14px;">Dokumenty i&nbsp;materiały, które zostaną wykorzystane do konfiguracji wiedzy asystenta.</p>
+
+    <div class="section-card" style="margin-bottom: 14px;">
+      <div class="subsection-title">Dokumenty do przekazania</div>
+      <ul class="checklist">
+        <li class="checked" data-check-id="c21"><div class="check-box"></div><span>FAQ placówki (najczęściej zadawane pytania)</span></li>
+        <li class="checked" data-check-id="c22"><div class="check-box"></div><span>Regulaminy (regulamin placówki, regulamin wizyt)</span></li>
+        <li class="checked" data-check-id="c23"><div class="check-box"></div><span>Opisy usług i badań</span></li>
+        <li class="checked" data-check-id="c24"><div class="check-box"></div><span>Informacje o lekarzach (biogramy, specjalizacje)</span></li>
+        <li class="checked" data-check-id="c25"><div class="check-box"></div><span>Cenniki</span></li>
+        <li class="checked" data-check-id="c26"><div class="check-box"></div><span>Materiały informacyjne dla pacjentów</span></li>
+        <li data-check-id="c27"><div class="check-box"></div><span>Inne:</span> <input type="text" class="checklist-inline-field" placeholder="wpisz..." value=""></li>
+      </ul>
+
+      <div class="field-group" style="margin-top: 10px; margin-bottom: 0;">
+        <span class="field-label">Dodatkowe uwagi dotyczące bazy wiedzy</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f34" style="min-height: 40px;"></div>
+      </div>
+    </div>
+
+    <div class="divider"><span>Komunikacja i doświadczenie pacjenta</span></div>
+
+    <div class="badge badge-amber">Sekcja 8</div>
+    <h2 style="font-size: 1.5rem; margin-bottom: 6px;">Komunikacja i <span class="highlight">doświadczenie pacjenta</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 14px;">Ton, styl i&nbsp;parametry głosowe asystenta — tak, aby rozmowa była spójna z&nbsp;wizerunkiem placówki.</p>
+
+    <div class="two-col">
+      <div class="section-card" style="margin-bottom: 0;">
+        <div class="section-card-header">
+          <div class="icon-box sm" style="background: var(--primary-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#64a4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></div>
+          <h3>Ton rozmowy</h3>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Styl komunikacji</span>
+          <ul class="checklist">
+            <li data-check-id="c28"><div class="check-box"></div><span>Formalny</span></li>
+            <li data-check-id="c29"><div class="check-box"></div><span>Półformalny</span></li>
+            <li data-check-id="c30"><div class="check-box"></div><span>Przyjazny / ciepły</span></li>
+          </ul>
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <span class="field-label">Długość odpowiedzi</span>
+          <ul class="checklist">
+            <li data-check-id="c31"><div class="check-box"></div><span>Krótkie, zwięzłe odpowiedzi</span></li>
+            <li data-check-id="c32"><div class="check-box"></div><span>Bardziej szczegółowe, opisowe</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom: 0;">
+        <div class="section-card-header">
+          <div class="icon-box sm" style="background: var(--emerald-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg></div>
+          <h3>Głos asystenta</h3>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Płeć głosu</span>
+          <ul class="checklist">
+            <li data-check-id="c33"><div class="check-box"></div><span>Kobiecy</span></li>
+            <li data-check-id="c34"><div class="check-box"></div><span>Męski</span></li>
+          </ul>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Charakter głosu</span>
+          <ul class="checklist">
+            <li data-check-id="c35"><div class="check-box"></div><span>Spokojny, stonowany</span></li>
+            <li data-check-id="c36"><div class="check-box"></div><span>Energiczny, dynamiczny</span></li>
+          </ul>
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <span class="field-label">Tempo wypowiedzi</span>
+          <ul class="checklist">
+            <li data-check-id="c37"><div class="check-box"></div><span>Wolne</span></li>
+            <li data-check-id="c38"><div class="check-box"></div><span>Umiarkowane</span></li>
+            <li data-check-id="c39"><div class="check-box"></div><span>Szybkie</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card mt-12" style="margin-bottom: 0;">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--violet-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></div>
+        <h3>Powitanie</h3>
+      </div>
+      <div class="field-group" style="margin-bottom: 0;">
+        <span class="field-label">Dokładna treść powitania, którą agent ma wypowiadać</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f35"><p class="p1" style="font-style: normal; font-variant: normal; font-size-adjust: none; font-language-override: normal; font-kerning: auto; font-optical-sizing: auto; font-feature-settings: normal; font-variation-settings: normal; font-stretch: normal; font-size: 13px; line-height: normal; font-family: &quot;Helvetica Neue&quot;;">Dzień dobry. Jestem inteligentną asystentką głosową przychodni Twój Lekarz. Informuję, że rozmowa jest nagrywana. Jeśli nie wyrażają Państwo na to zgody, proszę o rozłączenie się i kontakt z przychodnią drogą mailową. Jeśli dzwonią Państwo w sprawie nagłego stanu zagrażającego życiu lub zdrowiu, prosze o informację, a połączę Państwa z recepcją. Jeśli nie, chętnie pomogę umówić wizytę lub załatwić inną sprawę związaną z obsługą pacjenta. Jeśli coś pójdzie nie tak, również płynnie połączę Państwa z recepcją.&nbsp; W czym mogę dziś pomóc?</p></div>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <img src="icons/logo.png" alt="" style="height:18px; width:auto; opacity:0.5;">
+      <span>VoiceLink — Protokół wdrożeniowy</span>
+      <span>Strona 7</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════ STRONA 8 — ADMINISTRACJA + PODPISY ═══════════════ -->
+<div class="page">
+  <div class="page-content">
+    <div class="page-header">
+      <img src="icons/logo.png" alt="VoiceLink" style="height:32px; width:auto;">
+      <div class="page-header-tag">VoiceLink · Protokół wdrożeniowy</div>
+    </div>
+
+    <div class="badge">Sekcja 9</div>
+    <h2 style="font-size: 1.7rem; margin-bottom: 6px;">Administracja <span class="highlight">i dostęp</span></h2>
+    <p style="font-size: 0.8rem; color: var(--surface-500); margin-bottom: 18px;">Osoby odpowiedzialne po stronie klienta za kontakt, nadzór i&nbsp;zarządzanie systemem.</p>
+
+    <div class="section-card" style="margin-bottom: 14px;">
+      <div class="section-card-header">
+        <div class="icon-box sm" style="background: var(--primary-50);"><svg viewBox="0 0 24 24" fill="none" stroke="#64a4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></div>
+        <h3>Osoby kontaktowe</h3>
+      </div>
+
+      <div class="subsection-title" style="margin-top: 0;">Właściciel projektu po stronie klienta</div>
+      <div class="field-row">
+        <div class="field-group">
+          <span class="field-label">Imię i nazwisko</span>
+          <div contenteditable="true" class="field-value" data-field-id="f36">Tomasz Urban&nbsp;</div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Stanowisko</span>
+          <div contenteditable="true" class="field-value" data-field-id="f37">Właściciel</div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Telefon / E-mail</span>
+          <div contenteditable="true" class="field-value" data-field-id="f38">tomaszurban@przychodniatwojlekarz.pl</div>
+        </div>
+      </div>
+
+      <div class="subsection-title">Osoba nadzorująca pracę recepcji</div>
+      <div class="field-row">
+        <div class="field-group">
+          <span class="field-label">Imię i nazwisko</span>
+          <div contenteditable="true" class="field-value" data-field-id="f39"><br></div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Stanowisko</span>
+          <div contenteditable="true" class="field-value" data-field-id="f40"><br></div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Telefon / E-mail</span>
+          <div contenteditable="true" class="field-value" data-field-id="f41"><br></div>
+        </div>
+      </div>
+
+      <div class="subsection-title">Osoba z dostępem do panelu administracyjnego</div>
+      <div class="field-row">
+        <div class="field-group">
+          <span class="field-label">Imię i nazwisko</span>
+          <div contenteditable="true" class="field-value" data-field-id="f42"><br></div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Stanowisko</span>
+          <div contenteditable="true" class="field-value" data-field-id="f43"><br></div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Telefon / E-mail</span>
+          <div contenteditable="true" class="field-value" data-field-id="f44"><br></div>
+        </div>
+      </div>
+
+      <div class="subsection-title">Osoba zgłaszająca zmiany i aktualizacje</div>
+      <div class="field-row">
+        <div class="field-group">
+          <span class="field-label">Imię i nazwisko</span>
+          <div contenteditable="true" class="field-value" data-field-id="f45"><br></div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Stanowisko</span>
+          <div contenteditable="true" class="field-value" data-field-id="f46"><br></div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Telefon / E-mail</span>
+          <div contenteditable="true" class="field-value" data-field-id="f47"><br></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note-box" style="margin-top: 0; margin-bottom: 14px;">
+      <div class="icon-box sm" style="background: white; flex-shrink: 0;"><svg viewBox="0 0 24 24" fill="none" stroke="#64a4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></div>
+      <p>Powyższe role mogą się pokrywać — jedna osoba może pełnić kilka funkcji. Prosimy o&nbsp;wskazanie przynajmniej jednej osoby kontaktowej dla każdej roli.</p>
+    </div>
+
+    <div class="section-card" style="margin-bottom: 20px;">
+      <div class="field-group" style="margin-bottom: 0;">
+        <span class="field-label">Dodatkowe uwagi</span>
+        <div contenteditable="true" class="field-value multi" data-field-id="f48" style="min-height: 180px;"></div>
+      </div>
+    </div>
+
+    <div class="divider"><span>Potwierdzenie</span></div>
+
+    <div style="background: var(--surface-50); border-radius: 16px; padding: 28px 32px;">
+      <p style="font-size: 0.78rem; color: var(--surface-600); line-height: 1.7; margin-bottom: 24px;">
+        Potwierdzam, że informacje zawarte w&nbsp;niniejszym protokole wdrożeniowym są zgodne ze stanem faktycznym i&nbsp;mogą zostać wykorzystane do konfiguracji asystenta głosowego VoiceLink.
+      </p>
+
+      <div class="field-row" style="gap: 40px;">
+        <div style="flex: 1;">
+          <div style="font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--surface-400); margin-bottom: 40px;">Kontrahent</div>
+          <div style="border-bottom: 1.5px solid var(--surface-300);"></div>
+        </div>
+        <div style="flex: 1;">
+          <div style="font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--surface-400); margin-bottom: 40px;">Wykonawca</div>
+          <div style="border-bottom: 1.5px solid var(--surface-300);"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <img src="icons/logo.png" alt="" style="height:18px; width:auto; opacity:0.5;">
+      <span>VoiceLink — Protokół wdrożeniowy</span>
+      <span>Strona 8</span>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+
+<script src="workspace-config.js"></script>
+<script src="workspace-edit.js"></script>
+</body></html>
